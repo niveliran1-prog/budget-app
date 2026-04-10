@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="תקציב משפחתי">
+<meta name="theme-color" content="#0AADA8">
+<title>תקציב משפחתי</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;direction:rtl}
+body{background:linear-gradient(135deg,#a8edea 0%,#c5f0e8 30%,#d4f5f5 60%,#b8e8f0 100%);background-attachment:fixed}
+.app{display:flex;flex-direction:column;height:100%;max-width:480px;margin:0 auto;position:relative}
+.screen{display:none;flex-direction:column;flex:1;overflow:hidden}
+.screen.active{display:flex}
+
+/* Blobs */
+.blob{position:fixed;border-radius:50%;filter:blur(50px);pointer-events:none;z-index:0}
+
+/* Status bar safe area */
+.sbar{height:env(safe-area-inset-top,44px);flex-shrink:0}
+
+/* Header */
+.hdr{padding:8px 20px 20px;position:relative;z-index:2;flex-shrink:0}
+.hdr-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.hdr-sub{font-size:12px;color:rgba(10,80,80,0.6);margin-bottom:2px;font-weight:500}
+.hdr-name{font-size:19px;font-weight:800;color:#0a4a4a;letter-spacing:-0.3px}
+.avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0AADA8,#5dcfc8);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;box-shadow:0 4px 14px rgba(10,173,168,0.4);flex-shrink:0}
+.menu-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.5);border:1.5px solid rgba(255,255,255,0.7);display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.menu-btn svg{width:16px;height:16px;stroke:#0a5a5a;stroke-width:2.2}
+.month-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px}
+.mnav-btn{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.45);border:1.5px solid rgba(255,255,255,0.65);color:#0a5a5a;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700;-webkit-appearance:none}
+.month-label{font-size:14px;font-weight:700;color:#0a4a4a;min-width:120px;text-align:center}
+
+/* Balance card */
+.bal-card{margin:0 14px;background:linear-gradient(135deg,rgba(10,173,168,0.9) 0%,rgba(5,140,135,0.95) 100%);border-radius:26px;padding:18px 20px 16px;position:relative;z-index:2;border:1.5px solid rgba(255,255,255,0.35);box-shadow:0 10px 40px rgba(10,173,168,0.35);overflow:hidden;flex-shrink:0}
+.bal-card::before{content:'';position:absolute;top:-25px;left:-25px;width:110px;height:110px;background:rgba(255,255,255,0.1);border-radius:50%}
+.bal-card::after{content:'';position:absolute;bottom:-35px;right:-15px;width:130px;height:130px;background:rgba(255,255,255,0.07);border-radius:50%}
+.bal-top{display:flex;align-items:flex-start;justify-content:space-between;position:relative;z-index:1}
+.bal-left{flex:1}
+.bal-label{font-size:11px;color:rgba(255,255,255,0.75);font-weight:500;margin-bottom:5px}
+.bal-amount{font-size:30px;font-weight:800;color:#fff;letter-spacing:-1px;line-height:1}
+.bal-amount.neg{color:#ffd6d6}
+.countdown-pill{background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.3);border-radius:18px;padding:9px 13px;display:flex;flex-direction:column;align-items:center;min-width:76px;flex-shrink:0;margin-right:10px}
+.countdown-icon{font-size:15px;margin-bottom:3px}
+.countdown-days{font-size:22px;font-weight:800;color:#fff;line-height:1}
+.countdown-lbl{font-size:9px;color:rgba(255,255,255,0.75);font-weight:600;margin-top:2px;white-space:nowrap}
+.countdown-weeks{font-size:10px;color:rgba(255,255,255,0.65);font-weight:500;margin-top:3px;text-align:center;white-space:nowrap}
+.countdown-pill.urgent{background:rgba(255,80,80,0.28);border-color:rgba(255,140,140,0.45)}
+.countdown-pill.soon{background:rgba(255,200,50,0.22);border-color:rgba(255,220,100,0.45)}
+.bal-row{display:flex;gap:10px;margin-top:14px;position:relative;z-index:1}
+.bal-item{flex:1;background:rgba(255,255,255,0.18);border-radius:16px;padding:10px 12px;border:1px solid rgba(255,255,255,0.25)}
+.bal-item-lbl{font-size:10px;color:rgba(255,255,255,0.7);font-weight:500;margin-bottom:3px;display:flex;align-items:center;gap:5px}
+.bal-dot{width:5px;height:5px;border-radius:50%}
+.bal-val{font-size:15px;font-weight:700;color:#fff}
+
+/* Scroll */
+.scroll-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 90px);position:relative;z-index:2}
+.scroll-body::-webkit-scrollbar{display:none}
+
+/* Glass card */
+.sec-card{margin:12px 14px 0;border-radius:22px;overflow:hidden;background:rgba(255,255,255,0.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,0.72);box-shadow:0 4px 24px rgba(0,120,115,0.09)}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.sec-ttl{font-size:13px;font-weight:700;color:#0a3a3a;display:flex;align-items:center;gap:8px}
+.sec-ttl-icon{width:28px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.sec-total{font-size:13px;font-weight:700}
+.sec-total.g{color:#0a7a5a}.sec-total.r{color:#c84040}
+.item-row{display:flex;align-items:center;gap:8px;padding:11px 16px;border-top:1px solid rgba(10,120,115,0.08)}
+.item-ico{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.item-info{flex:1;min-width:0;overflow:hidden}
+.item-name{font-size:13px;font-weight:600;color:#0a2a2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-sub{font-size:11px;color:#4a8080;margin-top:1px}
+.item-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.amt-input{width:82px;font-size:13px;font-weight:700;text-align:left;border:1.5px solid rgba(10,173,168,0.22);border-radius:10px;padding:6px 8px;height:34px;background:rgba(255,255,255,0.88);color:#0a2a2a;direction:ltr;-webkit-appearance:none;font-family:inherit}
+.amt-input:focus{outline:none;border-color:#0AADA8;background:#fff}
+.sm-input{width:56px;font-size:12px;font-weight:700;text-align:center;border:1.5px solid rgba(10,173,168,0.22);border-radius:10px;padding:4px;height:32px;background:rgba(255,255,255,0.88);color:#0a2a2a;direction:ltr;-webkit-appearance:none;font-family:inherit}
+.sm-input:focus{outline:none;border-color:#0AADA8}
+.del-btn{width:26px;height:26px;border-radius:8px;border:none;background:rgba(220,60,60,0.1);color:#c84040;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.add-form{padding:10px 14px 14px;border-top:1px solid rgba(10,120,115,0.08);background:rgba(235,255,252,0.45)}
+.add-form-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.add-form-row:last-child{margin-bottom:0}
+.add-form input{font-size:13px;padding:8px 10px;border:1.5px solid rgba(10,173,168,0.22);border-radius:12px;background:rgba(255,255,255,0.88);color:#0a2a2a;flex:1;min-width:60px;height:38px;-webkit-appearance:none;font-family:inherit}
+.add-form input::placeholder{color:#6aabab}
+.add-form input:focus{outline:none;border-color:#0AADA8;background:#fff}
+.btn-add{background:linear-gradient(135deg,#0AADA8,#07908b);color:#fff;border:none;border-radius:12px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;height:38px;font-family:inherit;box-shadow:0 4px 14px rgba(10,173,168,0.35)}
+
+/* Recurring */
+.rec-card{margin:12px 14px 0;border-radius:22px;overflow:hidden;background:rgba(255,255,255,0.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,0.72);box-shadow:0 4px 24px rgba(0,120,115,0.09)}
+.rec-item{border-top:1px solid rgba(10,120,115,0.08);padding:12px 14px}
+.rec-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.rec-name{font-size:13px;font-weight:700;color:#0a2a2a;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.rec-field{display:flex;flex-direction:column;gap:3px;align-items:center}
+.rec-field-lbl{font-size:10px;color:#4a8080;text-align:center;line-height:1.3;font-weight:500}
+.rec-remaining{background:rgba(220,60,60,0.07);border-radius:12px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(220,60,60,0.12)}
+.rec-remaining.done{background:rgba(10,130,90,0.07);border-color:rgba(10,130,90,0.12)}
+.rec-remaining-lbl{font-size:12px;color:#5a5a5a;font-weight:500}
+.rec-remaining-val{font-size:14px;font-weight:800;color:#c84040}
+.rec-remaining-val.done{color:#0a7a5a}
+
+/* Summary */
+.summary-sec{background:rgba(255,255,255,0.58);border-radius:22px;margin:12px 14px 0;overflow:hidden;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid rgba(255,255,255,0.72)}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(10,120,115,0.08)}
+.sum-row:last-child{border-bottom:none}
+.sum-key{font-size:13px;color:#2a5a5a;font-weight:500}
+.sum-val{font-size:13px;font-weight:700}
+.sum-val.g{color:#0a7a5a}.sum-val.r{color:#c84040}
+.sum-row.highlight{background:rgba(10,173,168,0.06)}
+.sum-row.highlight .sum-key{font-weight:700;color:#0a3a3a;font-size:14px}
+.sum-row.highlight .sum-val{font-size:19px}
+.editable-field{width:110px;font-size:13px;font-weight:700;text-align:left;border:1.5px solid rgba(10,173,168,0.22);border-radius:10px;padding:5px 8px;height:34px;background:rgba(255,255,255,0.88);color:#0a2a2a;direction:ltr;-webkit-appearance:none;font-family:inherit}
+.editable-field:focus{outline:none;border-color:#0AADA8;background:#fff}
+
+/* Savings */
+.savings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px 0}
+.sav-card{background:rgba(255,255,255,0.58);border-radius:18px;padding:14px;border:1.5px solid rgba(255,255,255,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sav-icon{font-size:22px;margin-bottom:8px}
+.sav-label{font-size:11px;color:#4a8080;font-weight:600;margin-bottom:2px}
+.sav-input{width:100%;font-size:14px;font-weight:700;border:1.5px solid rgba(10,173,168,0.22);border-radius:10px;padding:6px 8px;height:36px;background:rgba(255,255,255,0.88);color:#0a2a2a;direction:ltr;margin-top:6px;-webkit-appearance:none;font-family:inherit}
+.sav-input:focus{outline:none;border-color:#0AADA8;background:#fff}
+
+/* Bottom nav */
+.bnav{
+  background:rgba(255,255,255,0.65);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  display:flex;border-top:1px solid rgba(255,255,255,0.75);
+  padding-top:10px;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  flex-shrink:0;position:relative;z-index:10;
+}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:2px 0}
+.bnav-label{font-size:10px;font-weight:700;color:#6aabab;transition:color .15s}
+.bnav-item.active .bnav-label{color:#0AADA8}
+.bnav-icon{font-size:21px}
+.bnav-dot{width:4px;height:4px;border-radius:50%;background:#0AADA8;margin-top:1px}
+
+/* Donut */
+.donut-wrap{display:flex;justify-content:center;align-items:center;padding:12px 0 6px}
+.donut-center{position:relative;width:120px;height:120px}
+.donut-center svg{width:120px;height:120px}
+.donut-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-main{font-size:17px;font-weight:800;color:#0a3a3a}
+.donut-sub{font-size:10px;color:#4a8080;font-weight:600;margin-top:1px}
+.donut-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:4px 14px 14px}
+.donut-leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:#2a5a5a;font-weight:600}
+.donut-leg-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+
+.divider-line{height:1px;background:rgba(10,120,115,0.08);margin:0 16px}
+.sec-label{font-size:11px;font-weight:700;color:#4a8080;padding:16px 18px 4px;letter-spacing:.06em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<!-- Blobs -->
+<div class="blob" style="width:200px;height:200px;background:rgba(10,173,168,0.18);top:-60px;right:-60px"></div>
+<div class="blob" style="width:150px;height:150px;background:rgba(100,220,210,0.14);top:40%;left:-50px"></div>
+<div class="blob" style="width:180px;height:180px;background:rgba(10,173,168,0.1);bottom:80px;right:-50px"></div>
+
+<div class="app">
+  <div class="sbar"></div>
+
+  <!-- HOME -->
+  <div class="screen active" id="scr-home">
+    <div class="hdr">
+      <div class="hdr-row">
+        <div><div class="hdr-sub">ברוך הבא חזרה 👋</div><div class="hdr-name">ניב ועדן</div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="menu-btn"><svg viewBox="0 0 24 24" fill="none"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></div>
+          <div class="avatar">נ</div>
+        </div>
+      </div>
+      <div class="month-nav">
+        <button class="mnav-btn" onclick="prevMonth()">›</button>
+        <div class="month-label" id="monthLabel"></div>
+        <button class="mnav-btn" onclick="nextMonth()">‹</button>
+      </div>
+    </div>
+    <div class="scroll-body" style="padding-top:0">
+      <div class="bal-card">
+        <div class="bal-top">
+          <div class="bal-left">
+            <div class="bal-label">צפי יתרה לסוף החודש</div>
+            <div class="bal-amount" id="h-balance">₪0</div>
+          </div>
+          <div class="countdown-pill" id="countdown-pill">
+            <div class="countdown-icon">📅</div>
+            <div class="countdown-days" id="cd-days">—</div>
+            <div class="countdown-lbl">ימים לחיוב</div>
+            <div class="countdown-weeks" id="cd-weeks"></div>
+          </div>
+        </div>
+        <div class="bal-row">
+          <div class="bal-item">
+            <div class="bal-item-lbl"><div class="bal-dot" style="background:rgba(255,255,255,0.85)"></div>הכנסות + עו"ש</div>
+            <div class="bal-val" id="h-income">₪0</div>
+          </div>
+          <div class="bal-item">
+            <div class="bal-item-lbl"><div class="bal-dot" style="background:rgba(255,180,180,0.9)"></div>סה"כ הוצאות</div>
+            <div class="bal-val" id="h-expense">₪0</div>
+          </div>
+        </div>
+      </div>
+      <div style="padding:16px 16px 6px;font-size:13px;font-weight:700;color:#0a3a3a">התפלגות הוצאות</div>
+      <div class="sec-card" style="margin-top:0">
+        <div class="donut-wrap"><div class="donut-center">
+          <svg viewBox="0 0 120 120" id="donut-svg"><circle cx="60" cy="60" r="46" fill="none" stroke="rgba(10,120,115,0.1)" stroke-width="15"/></svg>
+          <div class="donut-txt"><div class="donut-main" id="donut-total">₪0</div><div class="donut-sub">הוצאות</div></div>
+        </div></div>
+        <div class="donut-legend" id="donut-legend"></div>
+      </div>
+      <div style="padding:14px 16px 6px;font-size:13px;font-weight:700;color:#0a3a3a">פעילות אחרונה</div>
+      <div id="recent-list" style="padding:0 14px;display:flex;flex-direction:column;gap:8px"></div>
+      <div style="height:8px"></div>
+    </div>
+  </div>
+
+  <!-- EXPENSES -->
+  <div class="screen" id="scr-expenses">
+    <div class="hdr">
+      <div class="hdr-row"><div class="hdr-name">הכנסות והוצאות</div></div>
+      <div class="month-nav"><button class="mnav-btn" onclick="prevMonth()">›</button><div class="month-label" id="monthLabel2"></div><button class="mnav-btn" onclick="nextMonth()">‹</button></div>
+    </div>
+    <div class="scroll-body" id="expenses-body"></div>
+  </div>
+
+  <!-- PLAN -->
+  <div class="screen" id="scr-plan">
+    <div class="hdr">
+      <div class="hdr-row"><div class="hdr-name">תכנון ותשלומים</div></div>
+      <div class="month-nav"><button class="mnav-btn" onclick="prevMonth()">›</button><div class="month-label" id="monthLabel3"></div><button class="mnav-btn" onclick="nextMonth()">‹</button></div>
+    </div>
+    <div class="scroll-body" id="plan-body"></div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="screen" id="scr-summary">
+    <div class="hdr">
+      <div class="hdr-row"><div class="hdr-name">סיכום וחסכונות</div></div>
+      <div class="month-nav"><button class="mnav-btn" onclick="prevMonth()">›</button><div class="month-label" id="monthLabel4"></div><button class="mnav-btn" onclick="nextMonth()">‹</button></div>
+    </div>
+    <div class="scroll-body" id="summary-body"></div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bnav">
+    <div class="bnav-item active" id="nav-home" onclick="goScreen('home')"><div class="bnav-icon">🏠</div><div class="bnav-label">בית</div><div class="bnav-dot"></div></div>
+    <div class="bnav-item" id="nav-expenses" onclick="goScreen('expenses')"><div class="bnav-icon">💰</div><div class="bnav-label">הכנסות</div></div>
+    <div class="bnav-item" id="nav-plan" onclick="goScreen('plan')"><div class="bnav-icon">📋</div><div class="bnav-label">תכנון</div></div>
+    <div class="bnav-item" id="nav-summary" onclick="goScreen('summary')"><div class="bnav-icon">📊</div><div class="bnav-label">סיכום</div></div>
+  </div>
+</div>
+
+<script>
+const MONTHS=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const CHARGE_DAY=10;
+let now=new Date(),vy=now.getFullYear(),vm=now.getMonth();
+
+function calcDaysToCharge(){
+  const today=new Date();today.setHours(0,0,0,0);
+  let cd=new Date(today.getFullYear(),today.getMonth(),CHARGE_DAY);
+  if(today>=cd)cd=new Date(today.getFullYear(),today.getMonth()+1,CHARGE_DAY);
+  return Math.round((cd-today)/(1000*60*60*24));
+}
+function updateCountdown(){
+  const days=calcDaysToCharge();
+  const pill=document.getElementById('countdown-pill');
+  const dEl=document.getElementById('cd-days');
+  const wEl=document.getElementById('cd-weeks');
+  if(!dEl)return;
+  dEl.textContent=days;
+  const weeks=days/7;
+  wEl.textContent=weeks>=2?Math.floor(weeks)+' שבועות':weeks>=1?'שבוע':'פחות משבוע';
+  pill.className='countdown-pill'+(days<=3?' urgent':days<=7?' soon':'');
+}
+
+function mk(){return 'id'+Date.now()+Math.floor(Math.random()*9999)}
+function loadData(){try{const r=localStorage.getItem('hb_v4');if(r)return JSON.parse(r);}catch(e){}return{months:{}};}
+function saveData(){try{localStorage.setItem('hb_v4',JSON.stringify(DB));}catch(e){}}
+function monthKey(){return vy+'-'+vm}
+function getMonth(){
+  const k=monthKey();
+  if(!DB.months[k]){
+    DB.months[k]={
+      incomes:[
+        {id:mk(),name:'משכורת ניב',amount:12000,icon:'💼'},
+        {id:mk(),name:'משכורת עדן',amount:12000,icon:'💼'},
+        {id:mk(),name:'הכנסות נוספות',amount:0,icon:'💸'}
+      ],
+      fixed:[
+        {id:mk(),name:'שכירות',amount:6200,note:'10 לחודש',icon:'🏠'},
+        {id:mk(),name:'גן',amount:3900,note:'7 לחודש',icon:'🌳'},
+        {id:mk(),name:'הלוואה',amount:822,note:'נשאר: ₪38,413',icon:'🏦'},
+        {id:mk(),name:'ועד',amount:260,note:'',icon:'🏢'},
+        {id:mk(),name:'חשמל/מים/ארנונה',amount:0,note:'',icon:'⚡'}
+      ],
+      cards:[
+        {id:mk(),name:'בנק פועלים',amount:8285,note:'',icon:'💳'},
+        {id:mk(),name:'מקס',amount:333,note:'',icon:'💳'},
+        {id:mk(),name:'ישראכרט',amount:4309,note:'',icon:'💳'}
+      ],
+      planned:[
+        {id:mk(),name:'קניות לבית / סופר',amount:0,budget:300,icon:'🛒'},
+        {id:mk(),name:'בגדים',amount:0,budget:0,icon:'👗'},
+        {id:mk(),name:'כדורסל ניב',amount:0,budget:150,icon:'🏀'},
+        {id:mk(),name:'בילויים / אוכל בחוץ',amount:0,budget:300,icon:'🍽️'},
+        {id:mk(),name:'דלק / תחבורה',amount:0,budget:0,icon:'⛽'}
+      ],
+      recurring:[
+        {id:mk(),name:'בזק',icon:'📡',totalPayments:0,currentPayment:0,amountPerPayment:161.49},
+        {id:mk(),name:'מפעל הפיס',icon:'🎲',totalPayments:0,currentPayment:0,amountPerPayment:120},
+        {id:mk(),name:'Apple',icon:'🍎',totalPayments:0,currentPayment:0,amountPerPayment:39.8}
+      ],
+      savings:{investments:4942,forex:21797,houseSavings:110000},
+      targetSavings:500,currentAccount:8477
+    };
+  }
+  return DB.months[monthKey()];
+}
+let DB=loadData();
+function fmt(n){return '₪'+(Math.round((n||0)*100)/100).toLocaleString('he-IL',{minimumFractionDigits:0,maximumFractionDigits:2})}
+function fmtV(n){return Math.round((n||0)*100)/100}
+function totals(m){
+  const income=m.incomes.reduce((s,x)=>s+(x.amount||0),0);
+  const fixed=m.fixed.reduce((s,x)=>s+(x.amount||0),0);
+  const cards=m.cards.reduce((s,x)=>s+(x.amount||0),0);
+  const planned=m.planned.reduce((s,x)=>s+(x.amount||0),0);
+  const ca=m.currentAccount||0,target=m.targetSavings||0;
+  const totalIn=income+ca,totalOut=fixed+cards+planned+target;
+  return{income,fixed,cards,planned,ca,target,totalIn,totalOut,balance:totalIn-totalOut};
+}
+function calcRemaining(it){return((it.totalPayments||0)-(it.currentPayment||0))*(it.amountPerPayment||0)}
+function prevMonth(){vm--;if(vm<0){vm=11;vy--;}renderAll();}
+function nextMonth(){vm++;if(vm>11){vm=0;vy++;}renderAll();}
+function goScreen(s){
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.bnav-item').forEach(el=>{el.classList.remove('active');const d=el.querySelector('.bnav-dot');if(d)d.remove();});
+  document.getElementById('scr-'+s).classList.add('active');
+  const nav=document.getElementById('nav-'+s);nav.classList.add('active');
+  const dot=document.createElement('div');dot.className='bnav-dot';nav.appendChild(dot);
+  renderAll();
+}
+function updateAmount(sec,id,val){const m=getMonth();const it=m[sec].find(x=>x.id===id);if(it){it.amount=parseFloat(val)||0;saveData();renderAll();}}
+function updateRecField(id,field,val){const m=getMonth();const it=m.recurring.find(x=>x.id===id);if(it){it[field]=parseFloat(val)||0;saveData();renderAll();}}
+function updateSavings(f,v){const m=getMonth();m.savings[f]=parseFloat(v)||0;saveData();renderAll();}
+function updateField(f,v){const m=getMonth();m[f]=parseFloat(v)||0;saveData();renderAll();}
+function deleteRow(sec,id){const m=getMonth();m[sec]=m[sec].filter(x=>x.id!==id);saveData();renderAll();}
+function addRow(sec,icon){
+  const n=document.getElementById('ain_'+sec),a=document.getElementById('aia_'+sec);
+  const note=document.getElementById('ain2_'+sec),budget=document.getElementById('aib_'+sec);
+  const name=n?n.value.trim():'';if(!name)return;
+  const m=getMonth();
+  const item={id:mk(),name,icon:icon||'📌'};
+  if(sec==='recurring'){item.totalPayments=0;item.currentPayment=0;item.amountPerPayment=parseFloat(a?a.value:0)||0;}
+  else{item.amount=parseFloat(a?a.value:0)||0;}
+  if(note)item.note=note.value.trim();
+  if(budget)item.budget=parseFloat(budget.value)||0;
+  m[sec].push(item);saveData();
+  if(n)n.value='';if(a)a.value='';if(note)note.value='';if(budget)budget.value='';
+  renderAll();
+}
+function icoC(s){return s==='incomes'?'rgba(10,173,120,0.12)':s==='fixed'?'rgba(10,173,168,0.12)':s==='cards'?'rgba(100,80,210,0.1)':'rgba(10,120,115,0.08)'}
+function rowsHTML(items,sec,showNote){
+  return items.map(it=>`<div class="item-row"><div class="item-ico" style="background:${icoC(sec)}">${it.icon||'📌'}</div><div class="item-info"><div class="item-name">${it.name}</div>${showNote&&it.note?`<div class="item-sub">${it.note}</div>`:''}</div><div class="item-right"><input class="amt-input" type="number" inputmode="decimal" value="${fmtV(it.amount)}" min="0" step="0.01" onchange="updateAmount('${sec}','${it.id}',this.value)"><button class="del-btn" onclick="deleteRow('${sec}','${it.id}')">✕</button></div></div>`).join('');
+}
+function plannedRowsHTML(items){
+  return items.map(it=>`<div class="item-row"><div class="item-ico" style="background:rgba(240,160,30,0.1)">${it.icon||'📌'}</div><div class="item-info"><div class="item-name">${it.name}</div><div class="item-sub">תקציב: ${fmt(it.budget||0)}</div></div><div class="item-right"><input class="amt-input" type="number" inputmode="decimal" value="${fmtV(it.amount)}" min="0" step="0.01" onchange="updateAmount('planned','${it.id}',this.value)"><button class="del-btn" onclick="deleteRow('planned','${it.id}')">✕</button></div></div>`).join('');
+}
+function recurringHTML(items){
+  return items.map(it=>{
+    const rem=calcRemaining(it),isDone=rem<=0&&it.totalPayments>0;
+    return`<div class="rec-item"><div class="rec-top"><div class="item-ico" style="background:rgba(240,160,30,0.1);width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0">${it.icon||'📌'}</div><div class="rec-name">${it.name}</div><button class="del-btn" onclick="deleteRow('recurring','${it.id}')">✕</button></div><div class="rec-fields"><div class="rec-field"><span class="rec-field-lbl">סה"כ תשלומים</span><input class="sm-input" type="number" inputmode="numeric" value="${fmtV(it.totalPayments)}" min="0" step="1" onchange="updateRecField('${it.id}','totalPayments',this.value)"></div><div class="rec-field"><span class="rec-field-lbl">תשלום נוכחי</span><input class="sm-input" type="number" inputmode="numeric" value="${fmtV(it.currentPayment)}" min="0" step="1" onchange="updateRecField('${it.id}','currentPayment',this.value)"></div><div class="rec-field"><span class="rec-field-lbl">סכום לתשלום</span><input class="sm-input" type="number" inputmode="decimal" value="${fmtV(it.amountPerPayment)}" min="0" step="0.01" onchange="updateRecField('${it.id}','amountPerPayment',this.value)"></div></div><div class="rec-remaining${isDone?' done':''}"><span class="rec-remaining-lbl">סה"כ נשאר לשלם</span><span class="rec-remaining-val${isDone?' done':''}">${isDone?'✓ שולם במלואו':fmt(rem)}</span></div></div>`;
+  }).join('');
+}
+function addFormHTML(sec,placeholder,extraType,extraIcon){
+  let extra='';
+  if(extraType==='note')extra=`<input id="ain2_${sec}" type="text" placeholder="הערה (אופציונלי)">`;
+  if(extraType==='budget')extra=`<input id="aib_${sec}" type="number" inputmode="decimal" placeholder="תקציב ₪" min="0">`;
+  return`<div class="add-form"><div class="add-form-row"><input id="ain_${sec}" type="text" placeholder="${placeholder}" style="flex:2"><input id="aia_${sec}" type="number" inputmode="decimal" placeholder="סכום ₪" min="0" step="0.01"></div>${extra?`<div class="add-form-row">${extra}</div>`:''}<div class="add-form-row"><button class="btn-add" onclick="addRow('${sec}','${extraIcon||'📌'}')">+ הוספה</button></div></div>`;
+}
+function secCardHTML(icon,bg,title,totalStr,cls,body,form){
+  return`<div class="sec-card"><div class="sec-hd"><div class="sec-ttl"><div class="sec-ttl-icon" style="background:${bg}">${icon}</div>${title}</div><div class="sec-total ${cls}">${totalStr}</div></div>${body}${form}</div>`;
+}
+function drawDonut(t){
+  const svg=document.getElementById('donut-svg');if(!svg)return;
+  const cats=[{label:'קבועות',val:t.fixed,color:'#0AADA8'},{label:'כרטיסים',val:t.cards,color:'#7c6fd4'},{label:'תכנון',val:t.planned,color:'#2bb77a'},{label:'חסכון',val:t.target,color:'#f5a623'}];
+  const total=t.totalOut||1;const r=46,cx=60,cy=60,circ=2*Math.PI*r;let offset=0;
+  svg.querySelectorAll('.ds').forEach(e=>e.remove());
+  cats.forEach(c=>{
+    if(c.val<=0)return;
+    const pct=c.val/total,dash=pct*circ,gap=circ-dash,rot=offset*360-90;offset+=pct;
+    const el=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    el.setAttribute('class','ds');el.setAttribute('cx',cx);el.setAttribute('cy',cy);el.setAttribute('r',r);
+    el.setAttribute('fill','none');el.setAttribute('stroke',c.color);el.setAttribute('stroke-width','15');
+    el.setAttribute('stroke-dasharray',`${dash} ${gap}`);el.setAttribute('stroke-dashoffset','0');
+    el.setAttribute('transform',`rotate(${rot} ${cx} ${cy})`);el.setAttribute('stroke-linecap','round');
+    svg.appendChild(el);
+  });
+  const leg=document.getElementById('donut-legend');
+  if(leg)leg.innerHTML=cats.filter(c=>c.val>0).map(c=>`<div class="donut-leg-item"><div class="donut-leg-dot" style="background:${c.color}"></div>${c.label} ${fmt(c.val)}</div>`).join('');
+  const dt=document.getElementById('donut-total');if(dt)dt.textContent=fmt(t.totalOut);
+}
+function renderAll(){
+  const m=getMonth(),t=totals(m),ms=MONTHS[vm]+' '+vy;
+  ['monthLabel','monthLabel2','monthLabel3','monthLabel4'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=ms;});
+  const hb=document.getElementById('h-balance');if(hb){hb.textContent=fmt(t.balance);hb.className='bal-amount'+(t.balance<0?' neg':'');}
+  const hi=document.getElementById('h-income');if(hi)hi.textContent=fmt(t.totalIn);
+  const he=document.getElementById('h-expense');if(he)he.textContent=fmt(t.totalOut);
+  updateCountdown();drawDonut(t);
+  const recent=document.getElementById('recent-list');
+  if(recent){
+    const all=[...m.incomes.map(x=>({...x,type:'inc'})),...m.fixed.map(x=>({...x,type:'exp'})),...m.cards.map(x=>({...x,type:'exp'}))].filter(x=>x.amount>0).slice(0,4);
+    recent.innerHTML=all.map(x=>`<div style="background:rgba(255,255,255,0.62);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:10px;border:1.5px solid rgba(255,255,255,0.75)"><div style="width:38px;height:38px;border-radius:12px;background:${x.type==='inc'?'rgba(10,173,120,0.12)':'rgba(10,173,168,0.12)'};display:flex;align-items:center;justify-content:center;font-size:17px">${x.icon||'📌'}</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:#0a2a2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.name}</div></div><div style="font-size:14px;font-weight:800;color:${x.type==='inc'?'#0a7a5a':'#c84040'};flex-shrink:0">${x.type==='inc'?'+':'-'}${fmt(x.amount)}</div></div>`).join('');
+  }
+  const expBody=document.getElementById('expenses-body');
+  if(expBody)expBody.innerHTML=secCardHTML('💼','rgba(10,173,120,0.12)','הכנסות',fmt(t.income),'g',rowsHTML(m.incomes,'incomes'),addFormHTML('incomes','שם הכנסה','','💼'))+secCardHTML('🏠','rgba(10,173,168,0.12)','הוצאות קבועות',fmt(t.fixed),'r',rowsHTML(m.fixed,'fixed',true),addFormHTML('fixed','שם הוצאה','note','🏠'))+secCardHTML('💳','rgba(100,80,210,0.1)','כרטיסי אשראי',fmt(t.cards),'r',rowsHTML(m.cards,'cards',true),addFormHTML('cards','שם כרטיס','note','💳'))+'<div style="height:8px"></div>';
+  const planBody=document.getElementById('plan-body');
+  if(planBody){
+    const totalRem=m.recurring.reduce((s,it)=>{const r=calcRemaining(it);return s+(r>0?r:0);},0);
+    planBody.innerHTML=secCardHTML('📋','rgba(240,160,30,0.1)','הוצאות להמשך (תכנון)',fmt(t.planned),'r',plannedRowsHTML(m.planned),addFormHTML('planned','קטגוריה חדשה','budget','📌'))+`<div class="rec-card"><div class="sec-hd"><div class="sec-ttl"><div class="sec-ttl-icon" style="background:rgba(10,173,168,0.12)">🔁</div>תשלומים חודשיים קבועים</div><div style="font-size:11px;color:#4a8080;font-weight:600">לידיעה בלבד</div></div>${recurringHTML(m.recurring)}${totalRem>0?`<div style="margin:8px 14px 12px;background:rgba(200,64,64,0.08);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(200,64,64,0.12)"><span style="font-size:13px;font-weight:600;color:#5a3a3a">סה"כ יתרות פתוחות</span><span style="font-size:15px;font-weight:800;color:#c84040">${fmt(totalRem)}</span></div>`:''} ${addFormHTML('recurring','שם תשלום','','🔁')}</div><div style="height:8px"></div>`;
+  }
+  const sumBody=document.getElementById('summary-body');
+  if(sumBody){
+    const bal=t.balance;
+    sumBody.innerHTML=`<div class="sec-label">חשבונות וחסכונות</div><div class="savings-grid"><div class="sav-card"><div class="sav-icon">📈</div><div class="sav-label">השקעות (₪)</div><input class="sav-input" type="number" inputmode="decimal" value="${fmtV(m.savings.investments)}" onchange="updateSavings('investments',this.value)"></div><div class="sav-card"><div class="sav-icon">💵</div><div class="sav-label">מט"ח ($)</div><input class="sav-input" type="number" inputmode="decimal" value="${fmtV(m.savings.forex)}" onchange="updateSavings('forex',this.value)"></div><div class="sav-card" style="grid-column:span 2"><div class="sav-icon">🏡</div><div class="sav-label">חסכון לבית (₪)</div><input class="sav-input" type="number" inputmode="decimal" value="${fmtV(m.savings.houseSavings)}" onchange="updateSavings('houseSavings',this.value)"></div></div><div class="sec-label">סיכום חודשי</div><div class="summary-sec"><div class="sum-row"><span class="sum-key">הכנסות החודש</span><span class="sum-val g">${fmt(t.income)}</span></div><div class="sum-row"><span class="sum-key">מצב עו"ש</span><input class="editable-field" type="number" inputmode="decimal" value="${fmtV(m.currentAccount)}" onchange="updateField('currentAccount',this.value)"></div><div class="divider-line"></div><div class="sum-row"><span class="sum-key">הוצאות קבועות</span><span class="sum-val r">${fmt(t.fixed)}</span></div><div class="sum-row"><span class="sum-key">כרטיסי אשראי</span><span class="sum-val r">${fmt(t.cards)}</span></div><div class="sum-row"><span class="sum-key">הוצאות מתוכננות</span><span class="sum-val r">${fmt(t.planned)}</span></div><div class="sum-row"><span class="sum-key">חסכון רצוי</span><input class="editable-field" type="number" inputmode="decimal" value="${fmtV(m.targetSavings)}" onchange="updateField('targetSavings',this.value)" style="width:90px"></div><div class="divider-line"></div><div class="sum-row highlight"><span class="sum-key">צפי יתרה לסוף החודש</span><span class="sum-val ${bal>=0?'g':'r'}">${fmt(bal)}</span></div></div><div style="height:10px"></div>`;
+  }
+}
+renderAll();
+</script>
+</body>
+</html>
